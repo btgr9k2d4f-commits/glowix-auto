@@ -1,0 +1,51 @@
+
+name: Glowix Free Reel Batch
+
+on:
+  schedule:
+    - cron: "17 13 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Generate batch now"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Install Python packages
+        run: |
+          pip install pillow
+
+      - name: Generate Glowix Reels
+        env:
+          FORCE_BATCH: ${{ inputs.force && 'true' || 'false' }}
+        run: |
+          python glowix_batch.py
+
+      - name: Upload generated videos
+        uses: actions/upload-artifact@v4
+        with:
+          name: glowix-reels
+          path: output/
+          retention-days: 30
