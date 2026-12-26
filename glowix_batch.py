@@ -1,62 +1,268 @@
-"""Glowix no-API Reel batch: creates 3 Arabic text-led MP4 reels on a 10-day cycle."""
-import datetime as dt, json, os
+"""Glowix Reel Batch - Arabic educational reels, no paid API."""
+import datetime as dt
+import os
+import subprocess
+import tempfile
 from pathlib import Path
-import app
+from PIL import Image, ImageDraw, ImageFont
 
-# Educational, non-diagnostic topics. Review captions before posting; no API or paid AI required.
+W, H = 1080, 1920
+BLACK = (12, 11, 10)
+GOLD = (212, 185, 140)
+CREAM = (245, 238, 225)
+FONT = "/usr/share/fonts/truetype/noto/NotoNaskhArabic-Bold.ttf"
+
 LIBRARY = [
-("روتين بسيط للبشرة", [
-("روتين بسيط", "البشرة مو محتاجة عشر خطوات حتى تهتم بيها."),
-("تنظيف لطيف", "اختار غسول يناسب نوع بشرتك، وتجنب الفرك القوي."),
-("ترطيب", "المرطب يساعد يحافظ على حاجز البشرة ويقلل الجفاف."),
-("واقي الشمس", "بالنهار استخدم واقي واسع الطيف حسب تعليماته."),
-("الثبات أهم", "ابدأ بمنتجات قليلة وراقب شلون تتفاعل بشرتك.")], "روتينك اليومي شنو أكثر خطوة تحبها؟", "#Glowix #عناية_بالبشرة #روتين_البشرة"),
-("معلومة عن الليزر", [
-("قبل جلسة الليزر", "مو كل بشرة أو شعر يناسبه نفس الإعداد."),
-("تقييم المختص", "لون البشرة ونوع الشعر والتاريخ الصحي عوامل مهمة."),
-("تجنب التسمير", "التسمير الحديث قد يزيد مخاطر التهيج أو التصبغ."),
-("التزم بالتعليمات", "اتبع تعليمات العيادة قبل وبعد الجلسة."),
-("اسأل قبل تبدأ", "التقييم الفردي مهم حتى تعرف الخيارات والمخاطر.")], "عندك سؤال عن التحضير لجلسة الليزر؟", "#Glowix #ليزر #تجميل #توعية"),
-("خرافة وحقيقة عن البشرة", [
-("خرافة: الدهنية ما تحتاج ترطيب", "الحقيقة: البشرة الدهنية ممكن تتعرض للجفاف أيضاً."),
-("الترطيب مو دهون فقط", "اختار تركيبة تناسب بشرتك وما تسبب انسداداً لك."),
-("لا تبالغ بالتنظيف", "الغسل المتكرر والفرك القوي ممكن يهيج البشرة."),
-("راقب التفاعل", "إذا منتج سبب حرقان مستمر أو طفح، أوقفه واطلب المشورة."),
-("كل بشرة تختلف", "مو كل ترند أو منتج يناسب الجميع.")], "شنو أكثر معلومة سمعتها عن البشرة وتريد نتحقق منها؟", "#Glowix #خرافات_البشرة #عناية"),
-("واقي الشمس بطريقة صحيحة", [
-("واقي الشمس يومياً", "الحماية من الشمس جزء مهم من روتين النهار."),
-("واسع الطيف", "ابحث عن حماية من UVA وUVB على الملصق."),
-("كمية مناسبة", "استخدم كمية كافية حسب تعليمات المنتج."),
-("إعادة الاستخدام", "أعد التطبيق حسب التعليمات وبعد السباحة أو التعرق."),
-("الحماية مو منتج فقط", "الظل والملابس والقبعة تساعد أيضاً.")], "تتذكر تعيد تطبيق واقي الشمس خلال اليوم؟", "#Glowix #واقي_الشمس #SPF"),
-("العناية بعد جلسة الليزر", [
-("بعد الجلسة", "قد تظهر حساسية مؤقتة، وتعليمات العيادة هي الأساس."),
-("ابتعد عن الحرارة", "اسأل المختص عن توقيت الحمام الحار والرياضة."),
-("حماية من الشمس", "احمِ المنطقة من الشمس واتبع نصيحة العيادة."),
-("لا تهيج المنطقة", "تجنب المقشرات أو المنتجات القوية إذا أوصاك المختص."),
-("علامات غير معتادة", "ألم شديد أو فقاعات أو تغير مقلق يحتاج تقييماً طبياً.")], "تحب نسوي فيديو منفصل عن التحضير للجلسة؟", "#Glowix #ليزر #العناية_بعد_الليزر"),
-("اختيار منتجات البشرة", [
-("لا تشتري كل الترند", "ابدأ بهدف واضح مثل الترطيب أو الحماية."),
-("اقرأ المكونات", "راجع المكونات والتحذيرات وطريقة الاستخدام."),
-("أدخل منتج واحد", "إضافة منتجات كثيرة مرة وحدة تصعب معرفة سبب التهيج."),
-("اختبار التحسس", "اختبر المنتج حسب إرشاداته، خصوصاً إذا بشرتك حساسة."),
-("استشارة عند الحاجة", "المشاكل المستمرة تحتاج مختصاً مو تجارب عشوائية.")], "شنو المنتج اللي محتار تختاره؟", "#Glowix #منتجات_البشرة #توعية_جمالية"),
+    ("روتين بسيط للبشرة", [
+        "البشرة مو محتاجة عشر خطوات حتى تهتم بيها",
+        "اختار غسول لطيف يناسب نوع بشرتك",
+        "المرطب يساعد يحافظ على حاجز البشرة",
+        "بالنهار استخدم واقي شمس واسع الطيف",
+        "الثبات والبساطة أهم من كثرة المنتجات"
+    ], "شنو أهم خطوة بروتينك؟", "#Glowix #عناية_بالبشرة #روتين_البشرة"),
+
+    ("معلومة عن الليزر", [
+        "مو كل بشرة أو شعر يناسبه نفس الإعداد",
+        "لون البشرة ونوع الشعر عوامل مهمة",
+        "التسمير الحديث قد يزيد احتمال التهيج",
+        "اتبع تعليمات العيادة قبل وبعد الجلسة",
+        "التقييم الفردي مهم لمعرفة الخيارات والمخاطر"
+    ], "عندك سؤال عن التحضير لليزر؟", "#Glowix #ليزر #تجميل #توعية"),
+
+    ("خرافة وحقيقة", [
+        "خرافة: البشرة الدهنية ما تحتاج ترطيب",
+        "الحقيقة: ممكن تتعرض البشرة الدهنية للجفاف",
+        "الغسل المتكرر والفرك القوي قد يهيجان البشرة",
+        "أدخل المنتجات بالتدريج وراقب التفاعل",
+        "مو كل ترند يناسب كل أنواع البشرة"
+    ], "شنو معلومة تحب نتحقق منها؟", "#Glowix #خرافات_البشرة #عناية"),
+
+    ("واقي الشمس", [
+        "الحماية من الشمس جزء مهم من روتين النهار",
+        "اختار واقياً واسع الطيف ضد UVA وUVB",
+        "استخدم كمية كافية حسب تعليمات المنتج",
+        "أعد التطبيق حسب التعليمات وبعد التعرق",
+        "الظل والملابس والقبعة تساعد أيضاً"
+    ], "تتذكر تعيد تطبيق الواقي؟", "#Glowix #واقي_الشمس #SPF"),
+
+    ("العناية بعد الليزر", [
+        "قد تظهر حساسية مؤقتة بعد الجلسة",
+        "تعليمات العيادة هي الأساس",
+        "احمِ المنطقة من الشمس حسب إرشادات المختص",
+        "تجنب المنتجات القوية إذا أوصاك المختص",
+        "الألم الشديد أو الفقاعات تحتاج تقييماً طبياً"
+    ], "تحب فيديو عن التحضير للجلسة؟", "#Glowix #ليزر #العناية_بعد_الليزر"),
+
+    ("اختيار منتجات البشرة", [
+        "لا تشتري كل منتج رائج",
+        "ابدأ بهدف واضح مثل الترطيب أو الحماية",
+        "اقرأ المكونات والتحذيرات وطريقة الاستخدام",
+        "أدخل منتجاً واحداً كل مرة لتراقب التفاعل",
+        "المشاكل المستمرة تحتاج استشارة مختص"
+    ], "شنو المنتج اللي محتار بيه؟", "#Glowix #منتجات_البشرة #توعية"),
+
+    ("عادات لطيفة للبشرة", [
+        "اغسل وجهك بلطف بدون فرك قوي",
+        "تجنب الماء شديد الحرارة إذا يسبب جفافاً",
+        "لا تعصر الحبوب حتى لا تزيد التهيج",
+        "نظف الأدوات التي تلامس الوجه بانتظام",
+        "اختار روتيناً بسيطاً تقدر تستمر عليه"
+    ], "أي عادة تطبقها يومياً؟", "#Glowix #عادات_البشرة #عناية"),
 ]
 
-def main():
-    # One batch every 10 days, based on UTC epoch day. GitHub schedule runs daily and exits on other days.
-    day = dt.datetime.now(dt.timezone.utc).date().toordinal()
-    if os.getenv("FORCE_BATCH") != "true" and day % 10 != 0:
-        print("Not a 10-day batch day; no work today."); return
-    out = Path("output"); out.mkdir(exist_ok=True)
-    start = (day // 10 * 10) % len(LIBRARY)
-    selected = [LIBRARY[(start+i) % len(LIBRARY)] for i in range(3)]
-    for n, (topic, scenes, question, tags) in enumerate(selected, 1):
-        job = {"scenes": [{"headline": h, "narration": text} for h, text in scenes]}
-        path = out / f"Glowix_Reel_{n}.mp4"
-        app.render(job, str(path))
-        (out / f"Glowix_Reel_{n}_caption.txt").write_text(f"{question}\n\nالمحتوى للتوعية العامة ولا يغني عن استشارة المختص.\n\n{tags}", encoding="utf-8")
-        print("Created", path)
-    (out / "REVIEW_BEFORE_POSTING.txt").write_text("راجِع النصوص والمعلومات بصفتك قبل النشر. الفيديوهات تعليمية نصية بلا تعليق صوتي أو موسيقى. لا تنشر ادعاءات علاجية أو وعود نتائج.\n", encoding="utf-8")
 
-if __name__ == "__main__": main()
+def font(size):
+    if not Path(FONT).exists():
+        raise FileNotFoundError(f"Arabic font missing: {FONT}")
+    return ImageFont.truetype(
+        FONT, size, layout_engine=ImageFont.Layout.RAQM
+    )
+
+
+def wrap(draw, text, f, max_width):
+    words = text.split()
+    lines = []
+    current = ""
+
+    for word in words:
+        candidate = (current + " " + word).strip()
+        if current and draw.textlength(
+            candidate, font=f, direction="rtl", language="ar"
+        ) > max_width:
+            lines.append(current)
+            current = word
+        else:
+            current = candidate
+
+    if current:
+        lines.append(current)
+
+    return lines
+
+
+def make_scene(topic, text, index, total, scene_no, path):
+    im = Image.new("RGB", (W, H), BLACK)
+    d = ImageDraw.Draw(im)
+
+    for r in range(520, 0, -20):
+        factor = (1 - r / 520) * 0.10
+        col = tuple(
+            int(BLACK[c] + (GOLD[c] - BLACK[c]) * factor)
+            for c in range(3)
+        )
+        d.ellipse(
+            (W // 2 - r, 420 - r, W // 2 + r, 420 + r),
+            fill=col
+        )
+
+    d.rounded_rectangle(
+        (42, 42, W - 42, H - 42),
+        radius=34, outline=GOLD, width=3
+    )
+
+    d.text(
+        (W // 2, 150), "GLOWIX",
+        font=font(58), fill=GOLD, anchor="mm"
+    )
+
+    d.text(
+        (W // 2, 300), topic,
+        font=font(52), fill=CREAM,
+        anchor="mm", direction="rtl", language="ar"
+    )
+
+    lines = wrap(d, text, font(78), 850)
+    size = 78
+
+    if len(lines) > 5:
+        lines = wrap(d, text, font(64), 850)
+        size = 64
+
+    line_h = 145
+    y = 760 - len(lines) * line_h // 2
+
+    box = (
+        95, y - 45,
+        W - 95, y + len(lines) * line_h + 45
+    )
+
+    d.rounded_rectangle(
+        box, radius=36,
+        fill=(22, 20, 18), outline=GOLD, width=2
+    )
+
+    for j, line in enumerate(lines):
+        d.text(
+            (W // 2, y + j * line_h + line_h // 2),
+            line,
+            font=font(size),
+            fill=GOLD if scene_no == 0 else CREAM,
+            anchor="mm",
+            direction="rtl",
+            language="ar"
+        )
+
+    d.text(
+        (W // 2, 1550), "محتوى توعوي عام",
+        font=font(38), fill=CREAM,
+        anchor="mm", direction="rtl", language="ar"
+    )
+
+    for j in range(total):
+        x1 = 150 + j * 260
+        d.rounded_rectangle(
+            (x1, 1710, x1 + 220, 1724),
+            radius=7,
+            fill=GOLD if j <= index else (90, 80, 65)
+        )
+
+    im.save(path)
+
+
+def render_reel(topic, scenes, outpath):
+    with tempfile.TemporaryDirectory() as tmp:
+        clips = []
+
+        for i, text in enumerate(scenes):
+            png = Path(tmp) / f"scene_{i}.png"
+            mp4 = Path(tmp) / f"clip_{i}.mp4"
+
+            make_scene(topic, text, i, len(scenes), i, png)
+
+            subprocess.run([
+                "ffmpeg", "-y", "-v", "error",
+                "-loop", "1", "-i", str(png),
+                "-f", "lavfi", "-i",
+                "anullsrc=r=48000:cl=stereo",
+                "-t", "4.5", "-r", "30",
+                "-c:v", "libx264", "-preset", "veryfast",
+                "-crf", "23", "-pix_fmt", "yuv420p",
+                "-c:a", "aac", "-shortest", str(mp4)
+            ], check=True)
+
+            clips.append(mp4)
+
+        listfile = Path(tmp) / "list.txt"
+        listfile.write_text(
+            "".join(f"file '{p}'\n" for p in clips),
+            encoding="utf-8"
+        )
+
+        subprocess.run([
+            "ffmpeg", "-y", "-v", "error",
+            "-f", "concat", "-safe", "0",
+            "-i", str(listfile),
+            "-c", "copy", "-movflags", "+faststart",
+            str(outpath)
+        ], check=True)
+
+
+def main():
+    day = dt.datetime.now(dt.timezone.utc).date().toordinal()
+
+    force = os.getenv(
+        "FORCE_BATCH", "true"
+    ).lower() == "true"
+
+    if not force and day % 10 != 0:
+        print("Not a 10-day batch day; exiting successfully.")
+        return
+
+    out = Path("output")
+    out.mkdir(exist_ok=True)
+
+    start = (day // 10 * 3) % len(LIBRARY)
+    selected = [
+        LIBRARY[(start + i) % len(LIBRARY)]
+        for i in range(3)
+    ]
+
+    for n, (topic, scenes, question, tags) in enumerate(
+        selected, 1
+    ):
+        render_reel(
+            topic, scenes,
+            out / f"Glowix_Reel_{n}.mp4"
+        )
+
+        caption = (
+            question
+            + "\n\nالمحتوى للتوعية العامة ولا يغني عن استشارة المختص."
+            + "\n\n" + tags
+        )
+
+        (out / f"Glowix_Reel_{n}_caption.txt").write_text(
+            caption, encoding="utf-8"
+        )
+
+        print(f"Created reel {n}: {topic}")
+
+    (out / "REVIEW_BEFORE_POSTING.txt").write_text(
+        "راجع المحتوى قبل النشر. هذه فيديوهات نصية بلا تعليق "
+        "صوتي أو موسيقى، ولا تنشر ادعاءات علاجية أو وعود نتائج.\n",
+        encoding="utf-8"
+    )
+
+
+if __name__ == "__main__":
+    main()
