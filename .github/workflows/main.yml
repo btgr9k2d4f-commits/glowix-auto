@@ -1,4 +1,4 @@
-name: Glowix Reel Batch
+name: Glowix
 
 'on':
   schedule:
