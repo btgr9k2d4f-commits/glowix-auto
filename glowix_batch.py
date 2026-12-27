@@ -186,7 +186,7 @@ def make_scene(topic, text, scene_no, total, index, path):
         font=ar_font(38), fill=CREAM,
         anchor="mm", direction="rtl", language="ar"
     )
-
+    im.save(path)
 def generate_music(path, duration=22.5):
     sample_rate = 22050
     notes = [
@@ -228,7 +228,7 @@ def generate_music(path, duration=22.5):
         wav.setframerate(sample_rate)
         wav.writeframes(frames)
 
-    im.save(path)
+
 
 
 def render_reel(topic, scenes, outpath):
