@@ -1,0 +1,50 @@
+name: ElevenLabs Voice Test
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test-voices:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Test ElevenLabs API
+        env:
+          API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+        run: |
+          python - <<'PY'
+          import os
+          import requests
+
+          key = os.environ["API_KEY"]
+
+          voices = {
+              "Baghdad Voice 1": "tVm58ixmEV1LNNWYcO2g",
+              "Baghdad Voice 2": "clr7Uc3VpPPbkortaBHX"
+          }
+
+          for name, voice_id in voices.items():
+              print(f"Testing {name}...")
+              url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}"
+              headers = {
+                  "xi-api-key": key,
+                  "Content-Type": "application/json"
+              }
+              data = {
+                  "text": "مرحبا بيكم، اليوم نحچي عن العناية بالبشرة.",
+                  "model_id": "eleven_multilingual_v2"
+              }
+
+              response = requests.post(
+                  url, headers=headers, json=data
+              )
+
+              if response.status_code == 200:
+                  with open(f"{name.replace(' ', '_')}.mp3", "wb") as f:
+                      f.write(response.content)
+                  print(f"OK: {name}")
+              else:
+                  print(f"FAIL: {name} - {response.status_code}")
+                  print(response.text)
+
+          PY
