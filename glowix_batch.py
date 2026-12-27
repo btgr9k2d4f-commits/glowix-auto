@@ -1,5 +1,6 @@
 
-"""Glowix Reel Batch v2 - Arabic text reels, black & champagne gold."""
+"""Glowix Reel Batch v3 - Arabic beauty reels, black & champagne gold."""
+
 import datetime as dt
 import os
 import subprocess
@@ -16,6 +17,9 @@ PANEL = (24, 22, 20)
 AR_FONT = "/usr/share/fonts/truetype/noto/NotoNaskhArabic-Bold.ttf"
 LATIN_FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
+SCENE_DURATION = 4.5
+TOTAL_DURATION = 22.5
+
 LIBRARY = [
     ("روتين بسيط للبشرة", [
         "البشرة مو محتاجة عشر خطوات حتى تهتم بيها",
@@ -24,6 +28,7 @@ LIBRARY = [
         "بالنهار استخدم واقي شمس واسع الطيف",
         "الثبات والبساطة أهم من كثرة المنتجات"
     ], "شنو أهم خطوة بروتينك؟", "#Glowix #عناية_بالبشرة #روتين_البشرة"),
+
     ("معلومة عن الليزر", [
         "مو كل بشرة أو شعر يناسبه نفس الإعداد",
         "لون البشرة ونوع الشعر عوامل مهمة",
@@ -31,6 +36,7 @@ LIBRARY = [
         "اتبع تعليمات العيادة قبل وبعد الجلسة",
         "التقييم الفردي مهم لمعرفة الخيارات والمخاطر"
     ], "عندك سؤال عن التحضير لليزر؟", "#Glowix #ليزر #تجميل #توعية"),
+
     ("خرافة وحقيقة", [
         "خرافة: البشرة الدهنية ما تحتاج ترطيب",
         "الحقيقة: ممكن تتعرض البشرة الدهنية للجفاف",
@@ -38,6 +44,7 @@ LIBRARY = [
         "أدخل المنتجات بالتدريج وراقب التفاعل",
         "مو كل ترند يناسب كل أنواع البشرة"
     ], "شنو معلومة تحب نتحقق منها؟", "#Glowix #خرافات_البشرة #عناية"),
+
     ("واقي الشمس", [
         "الحماية من الشمس جزء مهم من روتين النهار",
         "اختار واقياً واسع الطيف ضد UVA وUVB",
@@ -45,6 +52,7 @@ LIBRARY = [
         "أعد التطبيق حسب التعليمات وبعد التعرق",
         "الظل والملابس والقبعة تساعد أيضاً"
     ], "تتذكر تعيد تطبيق الواقي؟", "#Glowix #واقي_الشمس #SPF"),
+
     ("العناية بعد الليزر", [
         "قد تظهر حساسية مؤقتة بعد الجلسة",
         "تعليمات العيادة هي الأساس",
@@ -52,6 +60,7 @@ LIBRARY = [
         "تجنب المنتجات القوية إذا أوصاك المختص",
         "الألم الشديد أو الفقاعات تحتاج تقييماً طبياً"
     ], "تحب فيديو عن التحضير للجلسة؟", "#Glowix #ليزر #العناية_بعد_الليزر"),
+
     ("اختيار منتجات البشرة", [
         "لا تشتري كل منتج رائج",
         "ابدأ بهدف واضح مثل الترطيب أو الحماية",
@@ -59,6 +68,7 @@ LIBRARY = [
         "أدخل منتجاً واحداً كل مرة لتراقب التفاعل",
         "المشاكل المستمرة تحتاج استشارة مختص"
     ], "شنو المنتج اللي محتار بيه؟", "#Glowix #منتجات_البشرة #توعية"),
+
     ("عادات لطيفة للبشرة", [
         "اغسل وجهك بلطف بدون فرك قوي",
         "تجنب الماء شديد الحرارة إذا يسبب جفافاً",
@@ -83,59 +93,68 @@ def latin_font(size):
     return ImageFont.truetype(LATIN_FONT, size)
 
 
-def wrap(draw, text, f, max_width):
+def wrap(draw, text, font, max_width):
     lines = []
     current = ""
+
     for word in text.split():
         candidate = (current + " " + word).strip()
-        if current and draw.textlength(
-            candidate, font=f, direction="rtl", language="ar"
-        ) > max_width:
+        width = draw.textlength(
+            candidate, font=font, direction="rtl", language="ar"
+        )
+
+        if current and width > max_width:
             lines.append(current)
             current = word
         else:
             current = candidate
+
     if current:
         lines.append(current)
+
     return lines
 
 
-    for j in range(total):
-        x1 = 150 + j * 260
-        d.rounded_rectangle(
-            (x1, 1710, x1 + 220, 1724),
-            radius=7,
-            fill=GOLD if j <= index else (90, 80, 65)
-        )
+def make_scene(topic, text, scene_no, total, index, path):
+    im = Image.new("RGB", (W, H), BLACK)
+    d = ImageDraw.Draw(im)
+
+    # Elegant subtle gold glow
+    for r in range(420, 40, -25):
+        alpha = int(5 * (420 - r) / 420)
+        col = (12 + alpha, 11 + alpha, 10 + alpha)
         d.ellipse(
             (W // 2 - r, 400 - r, W // 2 + r, 400 + r),
             fill=col
         )
 
-    # Safe frame margins
+    # Gold frame
     d.rounded_rectangle(
         (48, 48, W - 48, H - 48),
         radius=38, outline=GOLD, width=3
     )
 
-    # Latin logo gets its own font
+    # Brand logo
     d.text(
         (W // 2, 155), "GLOWIX",
         font=latin_font(58), fill=GOLD, anchor="mm"
     )
 
+    # Topic
     d.text(
         (W // 2, 300), topic,
         font=ar_font(52), fill=CREAM,
         anchor="mm", direction="rtl", language="ar"
     )
 
-    # Text card with adaptive font size
+    # Adaptive Arabic text
     size = 78
     lines = wrap(d, text, ar_font(size), 820)
+
     if len(lines) > 4:
         size = 66
         lines = wrap(d, text, ar_font(size), 820)
+
     if len(lines) > 5:
         size = 56
         lines = wrap(d, text, ar_font(size), 820)
@@ -152,43 +171,27 @@ def wrap(draw, text, f, max_width):
     for j, line in enumerate(lines):
         d.text(
             (W // 2, y + 50 + j * line_h + line_h // 2),
-            line, font=ar_font(size),
+            line,
+            font=ar_font(size),
             fill=GOLD if scene_no == 0 else CREAM,
             anchor="mm", direction="rtl", language="ar"
         )
 
+    # Educational notice - no scene counter or progress bar
     d.text(
         (W // 2, 1500), "محتوى توعوي عام",
         font=ar_font(38), fill=CREAM,
         anchor="mm", direction="rtl", language="ar"
     )
 
-    # Progress bar stays inside the frame
-    bar_x, bar_y = 150, 1700
-    bar_w, bar_h = 780, 18
-    d.rounded_rectangle(
-        (bar_x, bar_y, bar_x + bar_w, bar_y + bar_h),
-        radius=9, fill=(65, 60, 52)
-    )
-    fill_w = int(bar_w * (index + 1) / total)
-    d.rounded_rectangle(
-        (bar_x, bar_y, bar_x + fill_w, bar_y + bar_h),
-        radius=9, fill=GOLD
-    )
-
-    d.text(
-        (W // 2, 1770), f"{index + 1:02d} / {total:02d}",
-        font=latin_font(30), fill=GOLD, anchor="mm"
-    )
-
     im.save(path)
-
 
 
 def render_reel(topic, scenes, outpath):
     with tempfile.TemporaryDirectory() as tmp:
         clips = []
 
+        # Create each static text scene
         for i, text in enumerate(scenes):
             png = Path(tmp) / f"scene_{i}.png"
             mp4 = Path(tmp) / f"clip_{i}.mp4"
@@ -198,14 +201,18 @@ def render_reel(topic, scenes, outpath):
             subprocess.run([
                 "ffmpeg", "-y", "-v", "error",
                 "-loop", "1", "-i", str(png),
-                "-t", "4.5", "-r", "30",
-                "-c:v", "libx264", "-preset", "veryfast",
-                "-crf", "23", "-pix_fmt", "yuv420p",
+                "-t", str(SCENE_DURATION),
+                "-r", "30",
+                "-c:v", "libx264",
+                "-preset", "veryfast",
+                "-crf", "23",
+                "-pix_fmt", "yuv420p",
                 str(mp4)
             ], check=True)
 
             clips.append(mp4)
 
+        # Join all scenes
         listfile = Path(tmp) / "list.txt"
         listfile.write_text(
             "".join(f"file '{p}'\n" for p in clips),
@@ -218,38 +225,57 @@ def render_reel(topic, scenes, outpath):
             "ffmpeg", "-y", "-v", "error",
             "-f", "concat", "-safe", "0",
             "-i", str(listfile),
-            "-c", "copy", "-movflags", "+faststart",
+            "-c", "copy",
+            "-movflags", "+faststart",
             str(silent_video)
         ], check=True)
 
-        # Soft luxury ambient background + gentle transition chimes
+        # Generate gentle synthetic ambient sound and transition chimes
         audio_filter = (
-            "sine=frequency=174:sample_rate=48000,"
-            "volume=0.035,"
-            "afade=t=in:st=0:d=2,"
-            "afade=t=out:st=20:d=2[a1];"
-            "sine=frequency=261:sample_rate=48000,"
-            "volume=0.018,"
-            "afade=t=in:st=1:d=3,"
-            "afade=t=out:st=20:d=2[a2];"
-            "[a1][a2]amix=inputs=2:duration=longest,"
-            "aformat=channel_layouts=stereo[bed];"
-            "sine=frequency=880:sample_rate=48000,"
-            "volume=0.08,"
-            "afade=t=in:st=0:d=0.1,"
-            "afade=t=out:st=0.5:d=0.4,"
-            "adelay=4500|4500,"
-            "apad=pad_dur=22[chime];"
-            "[bed][chime]amix=inputs=2:duration=first,"
+            "[1:a]volume=0.035,"
             "afade=t=in:st=0:d=1,"
-            "afade=t=out:st=20:d=2[aout]"
+            "afade=t=out:st=20:d=2[bed];"
+            "[2:a]volume=0.018,"
+            "afade=t=in:st=0:d=2,"
+            "afade=t=out:st=20:d=2[soft];"
+            "[3:a]volume=0.045,"
+            "adelay=4500|4500,"
+            "apad=pad_dur=22.5,"
+            "atrim=duration=22.5[chime1];"
+            "[4:a]volume=0.045,"
+            "adelay=9000|9000,"
+            "apad=pad_dur=22.5,"
+            "atrim=duration=22.5[chime2];"
+            "[5:a]volume=0.045,"
+            "adelay=13500|13500,"
+            "apad=pad_dur=22.5,"
+            "atrim=duration=22.5[chime3];"
+            "[6:a]volume=0.045,"
+            "adelay=18000|18000,"
+            "apad=pad_dur=22.5,"
+            "atrim=duration=22.5[chime4];"
+            "[bed][soft][chime1][chime2][chime3][chime4]"
+            "amix=inputs=6:duration=longest,"
+            "afade=t=in:st=0:d=1,"
+            "afade=t=out:st=20:d=2,"
+            "aformat=channel_layouts=stereo[aout]"
         )
 
         subprocess.run([
             "ffmpeg", "-y", "-v", "error",
             "-i", str(silent_video),
-            "-f", "lavfi",
-            "-i", "aevalsrc=0:d=22:s=48000",
+            "-f", "lavfi", "-i",
+            f"sine=frequency=174:sample_rate=48000:duration={TOTAL_DURATION}",
+            "-f", "lavfi", "-i",
+            f"sine=frequency=261:sample_rate=48000:duration={TOTAL_DURATION}",
+            "-f", "lavfi", "-i",
+            "sine=frequency=880:sample_rate=48000:duration=0.35",
+            "-f", "lavfi", "-i",
+            "sine=frequency=880:sample_rate=48000:duration=0.35",
+            "-f", "lavfi", "-i",
+            "sine=frequency=880:sample_rate=48000:duration=0.35",
+            "-f", "lavfi", "-i",
+            "sine=frequency=880:sample_rate=48000:duration=0.35",
             "-filter_complex", audio_filter,
             "-map", "0:v",
             "-map", "[aout]",
@@ -258,22 +284,6 @@ def render_reel(topic, scenes, outpath):
             "-b:a", "128k",
             "-shortest",
             "-movflags", "+faststart",
-            str(outpath)
-        ], check=True)
-
-            clips.append(mp4)
-
-        listfile = Path(tmp) / "list.txt"
-        listfile.write_text(
-            "".join(f"file '{p}'\n" for p in clips),
-            encoding="utf-8"
-        )
-
-        subprocess.run([
-            "ffmpeg", "-y", "-v", "error",
-            "-f", "concat", "-safe", "0",
-            "-i", str(listfile),
-            "-c", "copy", "-movflags", "+faststart",
             str(outpath)
         ], check=True)
 
@@ -304,10 +314,12 @@ def main():
         (out / f"Glowix_Reel_{n}_caption.txt").write_text(
             caption, encoding="utf-8"
         )
+
         print(f"Created reel {n}: {topic}")
 
     (out / "REVIEW_BEFORE_POSTING.txt").write_text(
-        "راجع المحتوى قبل النشر. الفيديوهات الحالية بلا تعليق صوتي أو موسيقى. "
+        "راجع المحتوى قبل النشر. الصوت الحالي مولد إلكترونياً "
+        "وليس موسيقى تجارية أو تعليقاً صوتياً. "
         "لا تنشر ادعاءات علاجية أو وعود نتائج.\n",
         encoding="utf-8"
     )
