@@ -5,6 +5,9 @@ import datetime as dt
 import os
 import subprocess
 import tempfile
+import math
+import wave
+import struct
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
@@ -184,6 +187,47 @@ def make_scene(topic, text, scene_no, total, index, path):
         anchor="mm", direction="rtl", language="ar"
     )
 
+def generate_music(path, duration=22.5):
+    sample_rate = 22050
+    notes = [
+        (174.61, 220.00, 261.63),
+        (196.00, 246.94, 293.66),
+        (164.81, 207.65, 246.94),
+        (174.61, 220.00, 261.63),
+        (196.00, 246.94, 329.63),
+    ]
+
+    frames = bytearray()
+
+    for i in range(int(sample_rate * duration)):
+        t = i / sample_rate
+        section = int(t // 4.5) % len(notes)
+        chord = notes[section]
+
+        sound = 0.0
+
+        for freq in chord:
+            sound += math.sin(2 * math.pi * freq * t) * 0.16
+
+        melody_freq = chord[int(t * 0.8) % 3] * 2
+        melody = math.sin(2 * math.pi * melody_freq * t) * 0.07
+
+        pulse = 0.75 + 0.25 * math.sin(2 * math.pi * 0.25 * t)
+
+        fade_in = min(1.0, t / 2)
+        fade_out = min(1.0, (duration - t) / 2)
+
+        sample = (sound + melody) * pulse * fade_in * fade_out
+        sample = max(-1.0, min(1.0, sample))
+
+        frames.extend(struct.pack("<h", int(sample * 32767)))
+
+    with wave.open(str(path), "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(sample_rate)
+        wav.writeframes(frames)
+
     im.save(path)
 
 
@@ -191,7 +235,6 @@ def render_reel(topic, scenes, outpath):
     with tempfile.TemporaryDirectory() as tmp:
         clips = []
 
-        # Create each static text scene
         for i, text in enumerate(scenes):
             png = Path(tmp) / f"scene_{i}.png"
             mp4 = Path(tmp) / f"clip_{i}.mp4"
@@ -212,7 +255,6 @@ def render_reel(topic, scenes, outpath):
 
             clips.append(mp4)
 
-        # Join all scenes
         listfile = Path(tmp) / "list.txt"
         listfile.write_text(
             "".join(f"file '{p}'\n" for p in clips),
@@ -226,62 +268,22 @@ def render_reel(topic, scenes, outpath):
             "-f", "concat", "-safe", "0",
             "-i", str(listfile),
             "-c", "copy",
-            "-movflags", "+faststart",
             str(silent_video)
         ], check=True)
 
-        # Generate gentle synthetic ambient sound and transition chimes
-        audio_filter = (
-            "[1:a]volume=0.035,"
-            "afade=t=in:st=0:d=1,"
-            "afade=t=out:st=20:d=2[bed];"
-            "[2:a]volume=0.018,"
-            "afade=t=in:st=0:d=2,"
-            "afade=t=out:st=20:d=2[soft];"
-            "[3:a]volume=0.045,"
-            "adelay=4500|4500,"
-            "apad=pad_dur=22.5,"
-            "atrim=duration=22.5[chime1];"
-            "[4:a]volume=0.045,"
-            "adelay=9000|9000,"
-            "apad=pad_dur=22.5,"
-            "atrim=duration=22.5[chime2];"
-            "[5:a]volume=0.045,"
-            "adelay=13500|13500,"
-            "apad=pad_dur=22.5,"
-            "atrim=duration=22.5[chime3];"
-            "[6:a]volume=0.045,"
-            "adelay=18000|18000,"
-            "apad=pad_dur=22.5,"
-            "atrim=duration=22.5[chime4];"
-            "[bed][soft][chime1][chime2][chime3][chime4]"
-            "amix=inputs=6:duration=longest,"
-            "afade=t=in:st=0:d=1,"
-            "afade=t=out:st=20:d=2,"
-            "aformat=channel_layouts=stereo[aout]"
-        )
+        music = Path(tmp) / "glowix_music.wav"
+        generate_music(music)
 
         subprocess.run([
             "ffmpeg", "-y", "-v", "error",
             "-i", str(silent_video),
-            "-f", "lavfi", "-i",
-            f"sine=frequency=174:sample_rate=48000:duration={TOTAL_DURATION}",
-            "-f", "lavfi", "-i",
-            f"sine=frequency=261:sample_rate=48000:duration={TOTAL_DURATION}",
-            "-f", "lavfi", "-i",
-            "sine=frequency=880:sample_rate=48000:duration=0.35",
-            "-f", "lavfi", "-i",
-            "sine=frequency=880:sample_rate=48000:duration=0.35",
-            "-f", "lavfi", "-i",
-            "sine=frequency=880:sample_rate=48000:duration=0.35",
-            "-f", "lavfi", "-i",
-            "sine=frequency=880:sample_rate=48000:duration=0.35",
-            "-filter_complex", audio_filter,
+            "-i", str(music),
             "-map", "0:v",
-            "-map", "[aout]",
+            "-map", "1:a",
             "-c:v", "copy",
             "-c:a", "aac",
             "-b:a", "128k",
+            "-af", "volume=0.8,afade=t=in:st=0:d=2,afade=t=out:st=20:d=2",
             "-shortest",
             "-movflags", "+faststart",
             str(outpath)
