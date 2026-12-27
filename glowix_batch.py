@@ -8,6 +8,8 @@ import tempfile
 import math
 import wave
 import struct
+import json
+import random
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
@@ -301,8 +303,31 @@ def main():
     out = Path("output")
     out.mkdir(exist_ok=True)
 
-    start = (day // 10 * 3) % len(LIBRARY)
-    selected = [LIBRARY[(start + i) % len(LIBRARY)] for i in range(3)]
+    history_file = out / "used_topics.json"
+
+    if history_file.exists():
+        used = json.loads(history_file.read_text(encoding="utf-8"))
+    else:
+        used = []
+
+    available = [
+        i for i in range(len(LIBRARY))
+        if i not in used
+    ]
+
+    if len(available) < 3:
+        used = []
+        available = list(range(len(LIBRARY)))
+
+    selected_indices = random.sample(available, 3)
+    selected = [LIBRARY[i] for i in selected_indices]
+
+    used.extend(selected_indices)
+
+    history_file.write_text(
+        json.dumps(used, ensure_ascii=False),
+        encoding="utf-8"
+    )
 
     for n, (topic, scenes, question, tags) in enumerate(selected, 1):
         render_reel(topic, scenes, out / f"Glowix_Reel_{n}.mp4")
