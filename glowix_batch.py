@@ -100,16 +100,12 @@ def wrap(draw, text, f, max_width):
     return lines
 
 
-def make_scene(topic, text, index, total, scene_no, path):
-    im = Image.new("RGB", (W, H), BLACK)
-    d = ImageDraw.Draw(im)
-
-    # Soft gold glow
-    for r in range(500, 0, -25):
-        factor = (1 - r / 500) * 0.12
-        col = tuple(
-            int(BLACK[c] + (GOLD[c] - BLACK[c]) * factor)
-            for c in range(3)
+    for j in range(total):
+        x1 = 150 + j * 260
+        d.rounded_rectangle(
+            (x1, 1710, x1 + 220, 1724),
+            radius=7,
+            fill=GOLD if j <= index else (90, 80, 65)
         )
         d.ellipse(
             (W // 2 - r, 400 - r, W // 2 + r, 400 + r),
@@ -188,9 +184,11 @@ def make_scene(topic, text, index, total, scene_no, path):
     im.save(path)
 
 
+
 def render_reel(topic, scenes, outpath):
     with tempfile.TemporaryDirectory() as tmp:
         clips = []
+
         for i, text in enumerate(scenes):
             png = Path(tmp) / f"scene_{i}.png"
             mp4 = Path(tmp) / f"clip_{i}.mp4"
@@ -200,13 +198,68 @@ def render_reel(topic, scenes, outpath):
             subprocess.run([
                 "ffmpeg", "-y", "-v", "error",
                 "-loop", "1", "-i", str(png),
-                "-f", "lavfi", "-i",
-                "anullsrc=r=48000:cl=stereo",
                 "-t", "4.5", "-r", "30",
                 "-c:v", "libx264", "-preset", "veryfast",
-                "-crf", "21", "-pix_fmt", "yuv420p",
-                "-c:a", "aac", "-shortest", str(mp4)
+                "-crf", "23", "-pix_fmt", "yuv420p",
+                str(mp4)
             ], check=True)
+
+            clips.append(mp4)
+
+        listfile = Path(tmp) / "list.txt"
+        listfile.write_text(
+            "".join(f"file '{p}'\n" for p in clips),
+            encoding="utf-8"
+        )
+
+        silent_video = Path(tmp) / "video.mp4"
+
+        subprocess.run([
+            "ffmpeg", "-y", "-v", "error",
+            "-f", "concat", "-safe", "0",
+            "-i", str(listfile),
+            "-c", "copy", "-movflags", "+faststart",
+            str(silent_video)
+        ], check=True)
+
+        # Soft luxury ambient background + gentle transition chimes
+        audio_filter = (
+            "sine=frequency=174:sample_rate=48000,"
+            "volume=0.035,"
+            "afade=t=in:st=0:d=2,"
+            "afade=t=out:st=20:d=2[a1];"
+            "sine=frequency=261:sample_rate=48000,"
+            "volume=0.018,"
+            "afade=t=in:st=1:d=3,"
+            "afade=t=out:st=20:d=2[a2];"
+            "[a1][a2]amix=inputs=2:duration=longest,"
+            "aformat=channel_layouts=stereo[bed];"
+            "sine=frequency=880:sample_rate=48000,"
+            "volume=0.08,"
+            "afade=t=in:st=0:d=0.1,"
+            "afade=t=out:st=0.5:d=0.4,"
+            "adelay=4500|4500,"
+            "apad=pad_dur=22[chime];"
+            "[bed][chime]amix=inputs=2:duration=first,"
+            "afade=t=in:st=0:d=1,"
+            "afade=t=out:st=20:d=2[aout]"
+        )
+
+        subprocess.run([
+            "ffmpeg", "-y", "-v", "error",
+            "-i", str(silent_video),
+            "-f", "lavfi",
+            "-i", "aevalsrc=0:d=22:s=48000",
+            "-filter_complex", audio_filter,
+            "-map", "0:v",
+            "-map", "[aout]",
+            "-c:v", "copy",
+            "-c:a", "aac",
+            "-b:a", "128k",
+            "-shortest",
+            "-movflags", "+faststart",
+            str(outpath)
+        ], check=True)
 
             clips.append(mp4)
 
