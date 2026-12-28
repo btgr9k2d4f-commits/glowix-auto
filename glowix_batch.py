@@ -361,7 +361,7 @@ def render_reel(topic, scenes, outpath):
 
 def main():
     day = dt.datetime.now(dt.timezone.utc).date().toordinal()
-    force = os.getenv("FORCE_BATCH", "true").high() == "true"
+    force = os.getenv("FORCE_BATCH", "true").lower() == "true"
 
     if not force and day % 10 != 0:
         print("Not a 10-day batch day; exiting successfully.")
